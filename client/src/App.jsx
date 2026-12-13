@@ -6,9 +6,100 @@ import { requisitar } from './services/api.js';
 const formatarMoeda = value => Number(value || 0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 
 function TelaLogin({ onLogin }) {
-  const [login,setLogin]=useState(''); const [senha,setSenha]=useState(''); const [error,setError]=useState('');
-  const submit=async e=>{e.preventDefault();try{const data=await requisitar('/auth/login',{method:'POST',body:JSON.stringify({login,senha})});onLogin(data);}catch(err){setError(err.message);}};
-  return <main className="login"><aside className="login-brand"><div className="bread-mark"><svg viewBox="0 0 100 80" aria-hidden="true"><path d="M8 52C4 28 24 10 50 10s46 18 42 42C70 65 30 65 8 52Z M27 26l9 11M45 19l9 11M63 25l9 11"/></svg></div><h1>Padaria Trindade</h1><p>Mais organização para<br/>o seu dia a dia.</p></aside><section className="login-form"><h1>Bem-vindo!</h1><p>Acesse sua conta para continuar.</p><form onSubmit={submit}><label>Usuário<input value={login} onChange={e=>setLogin(e.target.value)} placeholder="Digite seu usuário" autoComplete="username" required/></label><label>Senha<input type="password" value={senha} onChange={e=>setSenha(e.target.value)} placeholder="Digite sua senha" autoComplete="current-password" required/></label>{error&&<p className="error">{error}</p>}<button>Entrar</button></form><p className="login-help">Precisa de acesso? Fale com o administrador.</p></section></main>;
+  const [login, setLogin] = useState('');
+  const [senha, setSenha] = useState('');
+  const [error, setError] = useState('');
+  const [mostrarSenha, setMostrarSenha] = useState(false);
+  const [carregando, setCarregando] = useState(false);
+
+  const submit = async e => {
+    e.preventDefault();
+    if (carregando) return;
+
+    setError('');
+    setCarregando(true);
+
+    try {
+      const data = await requisitar('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ login, senha })
+      });
+      onLogin(data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setCarregando(false);
+    }
+  };
+
+  return (
+    <main className="login">
+      <aside className="login-brand">
+        <div className="bread-mark">
+          <svg viewBox="0 0 100 80" aria-hidden="true">
+            <path d="M8 52C4 28 24 10 50 10s46 18 42 42C70 65 30 65 8 52Z M27 26l9 11M45 19l9 11M63 25l9 11"/>
+          </svg>
+        </div>
+        <h1>Padaria Trindade</h1>
+        <p>Mais organização para<br/>o seu dia a dia.</p>
+      </aside>
+
+      <section className="login-form">
+        <h1>Bem-vindo!</h1>
+        <p>Acesse sua conta para continuar.</p>
+
+        <form onSubmit={submit}>
+          <label>
+            Usuário
+            <input
+              value={login}
+              onChange={e => setLogin(e.target.value)}
+              placeholder="Digite seu usuário"
+              autoComplete="username"
+              required
+            />
+          </label>
+
+          <div className="campo-senha">
+            <label htmlFor="senha">Senha</label>
+            <div className="senha-container">
+              <input
+                id="senha"
+                type={mostrarSenha ? 'text' : 'password'}
+                value={senha}
+                onChange={e => setSenha(e.target.value)}
+                placeholder="Digite sua senha"
+                autoComplete="current-password"
+                required
+              />
+              <button
+                type="button"
+                className="alternar-senha"
+                aria-pressed={mostrarSenha}
+                onClick={() => setMostrarSenha(!mostrarSenha)}
+              >
+                {mostrarSenha ? 'Ocultar' : 'Mostrar'}
+              </button>
+            </div>
+          </div>
+
+          {error && (
+            <p className="login-error" role="alert">
+              {error}
+            </p>
+          )}
+
+          <button type="submit" disabled={carregando}>
+            {carregando ? 'Entrando...' : 'Entrar'}
+          </button>
+        </form>
+
+        <p className="login-help">
+          Precisa de acesso? Fale com o administrador.
+        </p>
+      </section>
+    </main>
+  );
 }
 
 function Caixa({token}){const [current,setCurrent]=useState(undefined),[fund,setFund]=useState('0'),[message,setMessage]=useState('');const load=()=>requisitar('/cash/current',{},token).then(setCurrent).catch(e=>setMessage(e.message));useEffect(()=>{load();},[]);const open=async e=>{e.preventDefault();try{await requisitar('/cash/open',{method:'POST',body:JSON.stringify({id_caixa:1,valor_fundo_troco:fund})},token);load();}catch(err){setMessage(err.message);}};return <Pagina title="Caixa" subtitle="Abertura do turno de atendimento.">{current===undefined?<p>Carregando...</p>:current?<div className="card"><h3>{current.descricao} aberto</h3><p>Aberto em {new Date(current.data_hora_abertura).toLocaleString('pt-BR')} com fundo de troco de <b>{formatarMoeda(current.valor_fundo_troco)}</b>.</p></div>:<form className="card form" onSubmit={open}><h3>Abrir caixa principal</h3><label>Fundo de troco<input type="number" min="0" step="0.01" value={fund} onChange={e=>setFund(e.target.value)}/></label><button>Abrir caixa</button>{message&&<p className="error">{message}</p>}</form>}</Pagina>}
