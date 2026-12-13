@@ -109,7 +109,24 @@ if (!sale) return <Pagina title="Pedidos e pagamentos" subtitle="Registre as ven
           </small>
         )}</button>)}</div>
       {!products.length && <p>Nenhum produto disponível.</p>}</section>
-      <section className="card"><h3>Pedido</h3>{sale.items.length ? sale.items.map(i => <div className="cart-item" key={i.id_item}><strong>{i.nome_produto}</strong><div className="cart-controls"><label>Qtd. <input type="number" min="0.001" step="0.001" key={`${i.id_item}-${i.quantidade}`} defaultValue={i.quantidade} disabled={busy || sale.payments.length > 0} onBlur={e => { const value = Number(e.target.value); if (value > 0 && value !== Number(i.quantidade)) executarAcao(() => alterarQuantidade(i.id_item, value)); }} /></label><b>{formatarMoeda(Number(i.quantidade) * Number(i.preco_unitario))}</b><button className="text-button" disabled={busy || sale.payments.length > 0} onClick={() => executarAcao(() => removerItem(i.id_item))}>Remover</button></div></div>) : <p>Escolha um produto.</p>}
+      <section className="card"><h3>Pedido</h3>{sale.items.length ? sale.items.map(i => <div className="cart-item" key={i.id_item}><strong>{i.nome_produto}</strong><div className="cart-controls"><label>Qtd. <input type="number" min={products.find(p => p.id_produto === i.id_produto)?.unidade_venda === 'UN' ? 1 : 0.001}
+step={products.find(p => p.id_produto === i.id_produto)?.unidade_venda === 'UN' ? 1 : 0.001} key={`${i.id_item}-${i.quantidade}`} defaultValue={i.quantidade} disabled={busy || sale.payments.length > 0} onBlur={e => {
+  const value = Number(e.target.value);
+  const unidade = products.find(
+    p => p.id_produto === i.id_produto
+  )?.unidade_venda;
+
+  if (value <= 0 || !Number.isFinite(value) ||
+      (unidade === 'UN' && !Number.isInteger(value))) {
+    e.target.value = i.quantidade;
+    setMessage('Informe uma quantidade válida para o produto.');
+    return;
+  }
+
+  if (value !== Number(i.quantidade)) {
+    executarAcao(() => alterarQuantidade(i.id_item, value));
+  }
+}} /></label><b>{formatarMoeda(Number(i.quantidade) * Number(i.preco_unitario))}</b><button className="text-button" disabled={busy || sale.payments.length > 0} onClick={() => executarAcao(() => removerItem(i.id_item))}>Remover</button></div></div>) : <p>Escolha um produto.</p>}
         <div className="total"><span>Total</span><b>{formatarMoeda(sale.total)}</b></div><p>Pago: {formatarMoeda(paid)} · Falta: {formatarMoeda(Math.max(0, sale.total - paid))}</p>
         <form className="form" onSubmit={registrarPagamento}><label>Forma de pagamento<select value={payment.id_forma} onChange={e => setPayment({ ...payment, id_forma: e.target.value })} required><option value="">Selecione</option>{methods.map(m => <option key={m.id_forma} value={m.id_forma}>{m.nome_forma}</option>)}</select></label><label>Valor recebido<input type="number" min="0.01" step="0.01" value={payment.valor} onChange={e => setPayment({ ...payment, valor: e.target.value })} required /></label><button disabled={busy || !sale.items.length}>Registrar pagamento</button></form>
         {sale.payments.map(p => <div className="line" key={p.id_pagamento}><span>{p.nome_forma}</span><b>{formatarMoeda(p.valor)}{Number(p.troco) > 0 && ` · Troco ${formatarMoeda(p.troco)}`}</b></div>)}<button className="primary" disabled={busy || !sale.items.length} onClick={() => executarAcao(finalizarVenda)}>Finalizar venda</button>
