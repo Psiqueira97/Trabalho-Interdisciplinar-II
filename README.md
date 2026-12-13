@@ -26,7 +26,89 @@ A partir dessa investigação, o processo de Atendimento e Registro de Vendas no
 
 ## Instruções de utilização
 
-Assim que a primeira versão do sistema estiver disponível, deverá ser complementado com as instruções de utilização. Descreva como instalar eventuais dependências e como executar a aplicação.
+### Requisitos
+
+- Node.js 22 ou superior;
+- MySQL 8.0;
+- MySQL Workbench;
+- Git.
+
+### Configuração do banco de dados
+
+No MySQL Workbench, execute os seguintes arquivos, respeitando a ordem:
+
+1. `src/db/criar_tabelas.sql`
+2. `src/db/migrations/001_integracao.sql`
+
+### Configuração do back-end
+
+Em um terminal, a partir da pasta principal do projeto:
+
+```bash
+cd server
+npm install --workspaces=false
+```
+
+Crie o arquivo `.env` utilizando o `.env.example` como modelo. Configure as credenciais do MySQL e uma chave JWT própria.
+
+Crie o primeiro administrador:
+
+```bash
+node src/create-admin.js "Administrador" admin "SUA_SENHA"
+```
+
+Inicie o servidor:
+
+```bash
+npm run dev --workspaces=false
+```
+
+### Configuração do front-end
+
+Em outro terminal, a partir da pasta principal do projeto:
+
+```bash
+cd client
+npm install --workspaces=false
+npm run dev --workspaces=false
+```
+
+Acesse http://localhost:5173 pelo navegador e entre com as credenciais do administrador cadastrado.
+
+O servidor e o front-end devem permanecer em execução simultaneamente.
+
+Informações complementares:
+
+- [Documentação do código-fonte](src/README.md)
+- [Documentação do banco de dados](src/db/README.md)
+
+## Tecnologias utilizadas
+
+- React
+- HTML, CSS e JavaScript
+- Vite
+- Node.js
+- Express
+- MySQL
+- JWT
+- Git e GitHub
+
+## Funcionalidades do sistema
+
+- Autenticação e controle de acesso por perfil;
+- Dashboard com indicadores de vendas e estoque;
+- Cadastro e gerenciamento de produtos;
+- Busca por nome e código de barras;
+- Registro de pedidos e pagamentos;
+- Agrupamento de produtos repetidos no pedido;
+- Validação de quantidades conforme a unidade de venda;
+- Cálculo automático de totais e troco;
+- Cancelamento de vendas com justificativa;
+- Controle e movimentação de estoque;
+- Abertura e fechamento de caixa;
+- Registro de sangrias e suprimentos;
+- Apuração de diferenças no fechamento do caixa;
+- Gerenciamento de funcionários.
 
 ## Documentação
 
@@ -49,6 +131,17 @@ Assim que a primeira versão do sistema estiver disponível, deverá ser complem
 * [Apresentação da solução](docs/apresentacao/)
 
 ## Histórico de versões
+
+* 1.0.0
+  * CHANGE: Sprint final — Implementação e integração da aplicação web.
+  * Melhorias na interface, autenticação e navegação.
+  * Dashboard com indicadores gerenciais.
+  * Busca e filtros no catálogo de produtos.
+  * Controle financeiro e fechamento de caixa.
+  * Aprimoramento do PDV e cancelamento de vendas.
+  * Validação de quantidades conforme a unidade de venda.
+  * Testes manuais de integração entre vendas, estoque e caixa.
+  * Atualização da documentação e das instruções de instalação.
 
 * 0.2.0
   * CHANGE: Sprint 2 — Documentação e planejamento do projeto. Preenchimento do README, do cronograma com divisão de papéis por sprint e da arquitetura do processo, incluindo investigação de campo, análise da situação atual e proposta de solução.
