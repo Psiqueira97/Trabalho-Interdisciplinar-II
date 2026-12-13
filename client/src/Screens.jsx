@@ -2,9 +2,134 @@ import {useState,useEffect} from 'react';
 const enviarDados=(method,data)=>({method,body:JSON.stringify(data)});
 const blank={nome_produto:'',unidade_venda:'UN',preco_venda:'',id_categoria:'',codigo_barras:'',descricao:'',estoque_minimo:0,status:'Ativo'};
 
-export function Painel({requisitar,token,formatarMoeda,Pagina}){
- const [data,setData]=useState(null),[error,setError]=useState('');useEffect(()=>{requisitar('/dashboard',{},token).then(setData).catch(e=>setError(e.message));},[token]);
- return <Pagina title="Dashboard" subtitle="Resumo das operações de hoje.">{error?<p className="error">{error}</p>:!data?<p>Carregando...</p>:<><div className="metrics"><div className="metric"><span>Quantidade de vendas</span><strong>{data.vendas}</strong></div><div className="metric"><span>Faturamento do dia</span><strong>{formatarMoeda(data.faturamento)}</strong></div><div className="metric"><span>Produtos com estoque baixo</span><strong>{data.estoque_baixo.length}</strong></div></div><div className="dashboard-grid"><section className="card"><h3>Produtos mais vendidos</h3>{data.mais_vendidos.length?data.mais_vendidos.map(p=><div className="line" key={p.nome_produto}><span>{p.nome_produto}</span><b>{p.quantidade}</b></div>):<p>Nenhuma venda hoje.</p>}</section><section className="card"><h3>Resumo das vendas</h3>{data.vendas_recentes.length?data.vendas_recentes.map(v=><div className="line" key={v.id_venda}><span>Venda #{v.id_venda}<small>{new Date(v.data_hora).toLocaleString('pt-BR')}</small></span><b>{formatarMoeda(v.total)}</b></div>):<p>Nenhuma venda hoje.</p>}</section></div><section className="card"><h3>Estoque baixo</h3>{data.estoque_baixo.length?data.estoque_baixo.map(p=><div className="line" key={p.nome_produto}><span>{p.nome_produto}</span><b>{p.quantidade_atual} / mínimo {p.estoque_minimo}</b></div>):<p>Nenhum produto abaixo do mínimo.</p>}</section></>}</Pagina>;
+export function Painel({ requisitar, token, formatarMoeda, Pagina }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    requisitar('/dashboard', {}, token)
+      .then(setData)
+      .catch(e => setError(e.message));
+  }, [token]);
+
+  const maiorQuantidade = Math.max(
+    1,
+    ...(data?.mais_vendidos || []).map(p => Number(p.quantidade))
+  );
+
+  const ticketMedio = data?.vendas > 0
+    ? Number(data.faturamento) / Number(data.vendas)
+    : 0;
+
+  return (
+    <Pagina title="Dashboard" subtitle="Resumo das operações de hoje.">
+      {error ? (
+        <p className="error">{error}</p>
+      ) : !data ? (
+        <p>Carregando...</p>
+      ) : (
+        <>
+          <div className="metrics dashboard-metrics">
+            <div className="metric">
+              <span>Vendas realizadas</span>
+              <strong>{data.vendas}</strong>
+              <small>Vendas finalizadas hoje</small>
+            </div>
+
+            <div className="metric">
+              <span>Faturamento do dia</span>
+              <strong>{formatarMoeda(data.faturamento)}</strong>
+              <small>Receita das vendas finalizadas</small>
+            </div>
+
+            <div className="metric">
+              <span>Ticket médio</span>
+              <strong>{formatarMoeda(ticketMedio)}</strong>
+              <small>Valor médio por venda</small>
+            </div>
+
+            <div className="metric">
+              <span>Alertas de estoque</span>
+              <strong>{data.estoque_baixo.length}</strong>
+              <small>Produtos no mínimo ou abaixo</small>
+            </div>
+          </div>
+
+          <div className="dashboard-grid">
+            <section className="card">
+              <h3>Produtos mais vendidos</h3>
+
+              {data.mais_vendidos.length ? (
+                data.mais_vendidos.map((p, index) => (
+                  <div className="ranking-produto" key={index}>
+                    <div className="ranking-info">
+                      <span>{index + 1}. {p.nome_produto}</span>
+                      <b>{p.quantidade}</b>
+                    </div>
+                    <div className="ranking-barra">
+                      <div
+                        className="ranking-preenchimento"
+                        style={{
+                          width: `${Number(p.quantidade) / maiorQuantidade * 100}%`
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <p className="dashboard-vazio">
+                  Nenhuma venda registrada hoje.
+                </p>
+              )}
+            </section>
+
+            <section className="card">
+              <h3>Vendas recentes</h3>
+
+              {data.vendas_recentes.length ? (
+                data.vendas_recentes.map(v => (
+                  <div className="line" key={v.id_venda}>
+                    <span>
+                      Venda #{v.id_venda}
+                      <small>
+                        {new Date(v.data_hora).toLocaleString('pt-BR')}
+                      </small>
+                    </span>
+                    <b className="valor-venda">
+                      {formatarMoeda(v.total)}
+                    </b>
+                  </div>
+                ))
+              ) : (
+                <p className="dashboard-vazio">
+                  Nenhuma venda registrada hoje.
+                </p>
+              )}
+            </section>
+          </div>
+
+          <section className="card">
+            <h3>Alertas de estoque</h3>
+
+            {data.estoque_baixo.length ? (
+              data.estoque_baixo.map((p, index) => (
+                <div className="line" key={index}>
+                  <span>{p.nome_produto}</span>
+                  <b className="alerta-estoque">
+                    {p.quantidade_atual} / mínimo {p.estoque_minimo}
+                  </b>
+                </div>
+              ))
+            ) : (
+              <p className="estoque-ok">
+                Todos os produtos estão acima do estoque mínimo.
+              </p>
+            )}
+          </section>
+        </>
+      )}
+    </Pagina>
+  );
 }
 
 export function Funcionarios({requisitar,token,Pagina}){
