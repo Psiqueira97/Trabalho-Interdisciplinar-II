@@ -102,7 +102,337 @@ function TelaLogin({ onLogin }) {
   );
 }
 
-function Caixa({token}){const [current,setCurrent]=useState(undefined),[fund,setFund]=useState('0'),[message,setMessage]=useState('');const load=()=>requisitar('/cash/current',{},token).then(setCurrent).catch(e=>setMessage(e.message));useEffect(()=>{load();},[]);const open=async e=>{e.preventDefault();try{await requisitar('/cash/open',{method:'POST',body:JSON.stringify({id_caixa:1,valor_fundo_troco:fund})},token);load();}catch(err){setMessage(err.message);}};return <Pagina title="Caixa" subtitle="Abertura do turno de atendimento.">{current===undefined?<p>Carregando...</p>:current?<div className="card"><h3>{current.descricao} aberto</h3><p>Aberto em {new Date(current.data_hora_abertura).toLocaleString('pt-BR')} com fundo de troco de <b>{formatarMoeda(current.valor_fundo_troco)}</b>.</p></div>:<form className="card form" onSubmit={open}><h3>Abrir caixa principal</h3><label>Fundo de troco<input type="number" min="0" step="0.01" value={fund} onChange={e=>setFund(e.target.value)}/></label><button>Abrir caixa</button>{message&&<p className="error">{message}</p>}</form>}</Pagina>}
+function Caixa({ token }) {
+  const [current, setCurrent] = useState(undefined);
+  const [fund, setFund] = useState('0');
+  const [resumo, setResumo] = useState(null);
+  const [tipo, setTipo] = useState('Sangria');
+  const [valor, setValor] = useState('');
+  const [motivo, setMotivo] = useState('');
+  const [contado, setContado] = useState('');
+  const [justificativa, setJustificativa] = useState('');
+  const [fechamento, setFechamento] = useState(null);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+
+  async function carregar() {
+    const turno = await requisitar('/cash/current', {}, token);
+    setCurrent(turno);
+    setResumo(null);
+
+    if (turno) {
+      const dados = await requisitar(
+        `/cash/shifts/${turno.id_turno}/summary`, {}, token
+      );
+      setResumo(dados);
+    }
+  }
+
+  useEffect(() => {
+    carregar().catch(e => setError(e.message));
+  }, [token]);
+
+  async function executar(fn, sucesso) {
+    if (ocupado) return;
+
+    setOcupado(true);
+    setError('');
+    setMessage('');
+
+    try {
+      await fn();
+      setMessage(sucesso);
+      await carregar();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  function abrir(e) {
+    e.preventDefault();
+
+    executar(async () => {
+      await requisitar('/cash/open', {
+        method: 'POST',
+        body: JSON.stringify({
+          id_caixa: 1,
+          valor_fundo_troco: fund
+        })
+      }, token);
+
+      setFechamento(null);
+    }, 'Caixa aberto com sucesso.');
+  }
+
+  function movimentar(e) {
+    e.preventDefault();
+
+    executar(async () => {
+      await requisitar('/cash/movements', {
+        method: 'POST',
+        body: JSON.stringify({ tipo, valor, motivo })
+      }, token);
+
+      setValor('');
+      setMotivo('');
+    }, `${tipo} registrado com sucesso.`);
+  }
+
+  const diferenca = resumo && contado !== ''
+    ? (Math.round(Number(contado) * 100) -
+       Math.round(Number(resumo.valor_esperado) * 100)) / 100
+    : 0;
+
+  function fechar(e) {
+    e.preventDefault();
+
+    if (!window.confirm('Deseja realmente fechar este turno de caixa?')) {
+      return;
+    }
+
+    executar(async () => {
+      const resultado = await requisitar(
+        `/cash/shifts/${current.id_turno}/close`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            valor_contado: contado,
+            justificativa: justificativa.trim()
+          })
+        },
+        token
+      );
+
+      setFechamento(resultado);
+      setContado('');
+      setJustificativa('');
+      setFund('0');
+    }, 'Caixa fechado com sucesso.');
+  }
+
+  return (
+    <Pagina title="Caixa" subtitle="Controle financeiro do turno de atendimento.">
+
+      {message && <p className="notice">{message}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+
+      {current === undefined ? (
+        <p>{error ? 'Não foi possível carregar o caixa.' : 'Carregando...'}</p>
+      ) : !current ? (
+        <div className="stack">
+
+          {fechamento && (
+            <section className="card">
+              <h3>Último fechamento</h3>
+
+              <div className="line">
+                <span>Turno</span>
+                <b>#{fechamento.id_turno}</b>
+              </div>
+
+              <div className="line">
+                <span>Valor esperado</span>
+                <b>{formatarMoeda(fechamento.valor_esperado)}</b>
+              </div>
+
+              <div className="line">
+                <span>Valor contado</span>
+                <b>{formatarMoeda(fechamento.valor_contado)}</b>
+              </div>
+
+              <div className="line">
+                <span>Diferença</span>
+                <b>{formatarMoeda(fechamento.diferenca)}</b>
+              </div>
+
+              {fechamento.justificativa && (
+                <p>Justificativa: {fechamento.justificativa}</p>
+              )}
+            </section>
+          )}
+
+          <form className="card form" onSubmit={abrir}>
+            <h3>Abrir caixa principal</h3>
+
+            <label>
+              Fundo de troco
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={fund}
+                onChange={e => setFund(e.target.value)}
+                required
+              />
+            </label>
+
+            <button disabled={ocupado}>Abrir caixa</button>
+          </form>
+        </div>
+      ) : (
+        <div className="stack">
+
+          <section className="card">
+            <h3>{current.descricao} aberto</h3>
+            <p>
+              Turno #{current.id_turno} — aberto em {' '}
+              {new Date(current.data_hora_abertura).toLocaleString('pt-BR')}
+            </p>
+          </section>
+
+          {resumo && (
+            <>
+              <div className="metrics dashboard-metrics">
+                <div className="metric">
+                  <span>Fundo de troco</span>
+                  <strong>{formatarMoeda(resumo.fundo_troco)}</strong>
+                </div>
+
+                <div className="metric">
+                  <span>Vendas em dinheiro</span>
+                  <strong>{formatarMoeda(resumo.dinheiro_vendas)}</strong>
+                </div>
+
+                <div className="metric">
+                  <span>Suprimentos</span>
+                  <strong>{formatarMoeda(resumo.suprimentos)}</strong>
+                </div>
+
+                <div className="metric">
+                  <span>Sangrias</span>
+                  <strong>{formatarMoeda(resumo.sangrias)}</strong>
+                </div>
+              </div>
+
+              <section className="card">
+                <h3>Resumo financeiro</h3>
+
+                {resumo.vendas_por_forma.map(p => (
+                  <div className="line" key={p.nome_forma}>
+                    <span>{p.nome_forma}</span>
+                    <b>{formatarMoeda(p.total)}</b>
+                  </div>
+                ))}
+
+                <div className="line">
+                  <span>Recebimentos de fiado em dinheiro</span>
+                  <b>{formatarMoeda(resumo.dinheiro_fiado)}</b>
+                </div>
+
+                <div className="line">
+                  <span>Dinheiro esperado no caixa</span>
+                  <b className="valor-venda">
+                    {formatarMoeda(resumo.valor_esperado)}
+                  </b>
+                </div>
+
+                <div className="line">
+                  <span>Vendas pendentes</span>
+                  <b>{resumo.vendas_abertas}</b>
+                </div>
+              </section>
+            </>
+          )}
+
+          <div className="two">
+
+            <form className="card form" onSubmit={movimentar}>
+              <h3>Movimentação de caixa</h3>
+
+              <label>
+                Tipo de movimentação
+                <select value={tipo} onChange={e => setTipo(e.target.value)}>
+                  <option>Sangria</option>
+                  <option>Suprimento</option>
+                </select>
+              </label>
+
+              <label>
+                Valor
+                <input
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  value={valor}
+                  onChange={e => setValor(e.target.value)}
+                  required
+                />
+              </label>
+
+              <label>
+                Motivo
+                <input
+                  value={motivo}
+                  onChange={e => setMotivo(e.target.value)}
+                  minLength="3"
+                  maxLength="255"
+                  required
+                />
+              </label>
+
+              <button disabled={ocupado}>Registrar movimentação</button>
+            </form>
+
+            {resumo && (
+              <form className="card form" onSubmit={fechar}>
+                <h3>Fechamento de caixa</h3>
+
+                <p>
+                  Valor esperado: {' '}
+                  <b>{formatarMoeda(resumo.valor_esperado)}</b>
+                </p>
+
+                <label>
+                  Dinheiro contado
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={contado}
+                    onChange={e => setContado(e.target.value)}
+                    required
+                  />
+                </label>
+
+                {contado !== '' && (
+                  <p className={diferenca === 0 ? 'estoque-ok' : 'alerta-estoque'}>
+                    Diferença: {formatarMoeda(diferenca)}
+                  </p>
+                )}
+
+                <label>
+                  Justificativa {diferenca !== 0 ? '(obrigatória)' : '(opcional)'}
+                  <textarea
+                    className="descricao-produto"
+                    value={justificativa}
+                    onChange={e => setJustificativa(e.target.value)}
+                    maxLength="255"
+                    rows="3"
+                    required={diferenca !== 0}
+                  />
+                </label>
+
+                {resumo.vendas_abertas > 0 && (
+                  <p className="error">
+                    Existem vendas pendentes. Resolva-as antes de fechar o caixa.
+                  </p>
+                )}
+
+                <button disabled={ocupado || resumo.vendas_abertas > 0}>
+                  Fechar caixa
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+    </Pagina>
+  );
+}
+
 function Pagina({title,subtitle,children}){return <main className="content"><header><div><p className="eyebrow">PANIFICADORA TRINDADE</p><h1>{title}</h1><p>{subtitle}</p></div></header>{children}</main>}
 export default function App(){const [session,setSession]=useState(()=>JSON.parse(localStorage.getItem('session')||'null'));const [view,setView]=useState(()=>JSON.parse(localStorage.getItem('session')||'null')?.user?.role==='Caixa'?'pdv':'dashboard');const login=data=>{localStorage.setItem('session',JSON.stringify(data));setSession(data);setView(data.user.role==='Caixa'?'pdv':'dashboard')};if(!session)return <TelaLogin onLogin={login}/>;const employee=session.user.role==='Caixa';const common={token:session.token,requisitar,formatarMoeda,Pagina};const content={dashboard:<Painel {...common}/>,cash:<Caixa {...common}/>,pdv:<Vendas {...common}/>,products:<CatalogoProdutos {...common}/>,stock:<Estoque {...common}/>,employees:<Funcionarios {...common}/>};const menu = employee
   ? [
