@@ -1,0 +1,13 @@
+# Dependências e arquivos gerados
+node_modules/
+dist/
+coverage/
+
+# Configurações e credenciais locais
+.env
+.env.*
+!.env.example
+
+# Arquivos temporários
+*.log
+.DS_Store
