@@ -16,8 +16,9 @@ A partir dessa investigação, o processo de Atendimento e Registro de Vendas no
 * Giovanna Luísa Quintão de Freitas
 * Isabela Loscha Rajão Silva
 * Izadora Santiago Fernandes
-* Paulo Júlio Gonçalves Santos
-* Pedro Augusto Noronha Palumbo
+* //Paulo Júlio Gonçalves Santos
+* //Pedro Augusto Noronha Palumbo
+* Pedro Siqueira Godinho
 
 ## Orientador
 
