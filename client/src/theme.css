@@ -40,3 +40,35 @@
   font-size: 0.9rem;
   margin: 0;
 }
+
+.nav .nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 12px;
+  font-size: 0.9rem;
+  transition: background 0.2s;
+}
+
+.nav .nav-item svg {
+  flex-shrink: 0;
+}
+
+.nav .nav-item:hover {
+  background: #56382a;
+}
+
+.nav .nav-item.active {
+  background: #7d3922;
+  color: #ffffff;
+  box-shadow: inset 3px 0 0 #e4bc85;
+}
+
+.nav .nav-item:focus-visible {
+  outline: 2px solid #e4bc85;
+  outline-offset: 2px;
+}
+
+.nav .nav-item span {
+  line-height: 1.4;
+}
