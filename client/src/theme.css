@@ -228,3 +228,37 @@
   margin-top: 4px;
   color: #85766c;
 }
+
+.product {
+  position: relative;
+}
+
+.product .product-code {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  opacity: 0.7;
+}
+
+.product span {
+  padding-right: 45px;
+}
+
+.cancelar-venda {
+  width: 100%;
+  margin-top: 10px;
+  background: #fce8e6;
+  color: #b42318;
+  border: 1px solid #f5c2c0;
+}
+
+.cancelar-venda:hover:not(:disabled) {
+  background: #f8d1cd;
+}
+
+.cancelar-venda:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
